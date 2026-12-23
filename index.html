@@ -1,0 +1,120 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Amrita’s year</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="apple-mobile-web-app-title" content="Amrita’s year">
+<meta name="robots" content="noindex">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" rel="stylesheet">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#fbfbfc;--ink:#20232b;--mute:#6b7080;--line:#d9dbe2;--call:#c0305a;--pat:#177482;--miss:#fbe9b8;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#15171d;--ink:#eceef3;--mute:#a0a5b4;--line:#383c48;--call:#f26b91;--pat:#4fc0cf;--miss:#4a3c10;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#15171d;--ink:#eceef3;--mute:#a0a5b4;--line:#383c48;--call:#f26b91;--pat:#4fc0cf;--miss:#4a3c10;color-scheme:dark}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,system-ui,sans-serif}
+main{max-width:430px;margin:auto;padding:16px}
+h1,h2{font-family:Newsreader,Georgia,serif;font-weight:500;margin:0}h1{font-size:32px}h2{font-size:26px}
+button,input,textarea{font:inherit;color:inherit}
+button{background:none;border:1px solid var(--line);border-radius:10px;min-height:44px;cursor:pointer}
+.c{color:var(--call)}.p{color:var(--pat)}.m{color:var(--mute);font-size:14px}
+.year{display:flex;gap:16px;align-items:center;margin:12px 0 20px}.year svg{width:130px;flex:none}
+.year p{margin:4px 0}
+.nav{display:flex;justify-content:space-between;align-items:center}.nav button{width:44px}
+#art{display:block;width:100%;height:110px;fill:none;stroke:var(--ink);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center}
+.day{border:1px solid transparent;border-radius:8px;padding:3px 0;min-height:64px}
+.day b{display:block;font-size:15px;font-weight:500}.day svg{width:24px;display:block;margin:auto}
+.day small{display:block;font-size:11px;height:15px;white-space:nowrap}
+.day.miss{background:var(--miss)}.day.today{border:2px solid var(--ink)}.day:disabled{opacity:.4}
+dialog{width:100%;max-width:430px;max-height:88%;margin:auto auto 0;border:1px solid var(--line);border-radius:18px 18px 0 0;background:var(--bg);color:var(--ink);padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px))}
+dialog::backdrop{background:#0007}
+.seg{display:flex;gap:8px;margin:4px 0 14px}.seg button{flex:1}
+.seg button[aria-pressed=true]{background:var(--a);border-color:var(--a);color:var(--bg)}
+label{display:block;margin-bottom:12px}input,textarea{width:100%;background:transparent;border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:4px}
+.two{display:flex;gap:10px}.two label{flex:1}
+</style></head><body><main>
+<h1>Amrita’s year</h1>
+<div class="year"><div id="big"></div><div id="stats"></div></div>
+<div class="nav"><button id="prev" aria-label="Previous month">‹</button><h2 id="mname"></h2><button id="next" aria-label="Next month">›</button></div>
+<svg id="art" viewBox="0 0 320 100" role="img"></svg>
+<div class="grid" id="grid"></div>
+<p class="m"><span class="c">☎︎ left half: called</span><br><span class="p">⧗ right half: patient while she talked</span><br>✕ on yellow: missed. Tap a day to log it.</p>
+<p class="m" id="status" role="status">Loading your log…</p>
+<div class="seg"><button id="backup">Back up</button><button onclick="document.getElementById('file').click()">Restore</button></div>
+<input id="file" type="file" accept=".json,application/json" hidden>
+</main>
+<dialog id="dlg">
+<h2 id="dtitle"></h2>
+<p class="c">☎︎ Did you call?</p><div class="seg" id="sc" style="--a:var(--call)"><button data-v="1">Yes</button><button data-v="0">Missed</button></div>
+<div class="two"><label>Number of calls<input id="n" type="number" min="0" inputmode="numeric"></label><label>Total minutes<input id="min" type="number" min="0" inputmode="numeric"></label></div>
+<p class="p">⧗ Patient while she was talking?</p><div class="seg" id="sp" style="--a:var(--pat)"><button data-v="1">Yes</button><button data-v="0">Missed</button></div>
+<label>What we discussed<textarea id="talk" rows="3"></textarea></label>
+<label>What we did together<textarea id="did" rows="3"></textarea></label>
+<p class="m" id="err" role="alert"></p>
+<div class="seg" style="--a:var(--ink)"><button id="close">Close</button><button id="save" aria-pressed="true">Save day</button></div>
+</dialog>
+<script>
+const $=i=>document.getElementById(i),pad=n=>String(n).padStart(2,'0');
+const now=new Date(),today=now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate());
+const L='M12 21C6 16.500 1 12.500 1 7.200C1 3.800 3.600 1 7 1c2.200 0 4 1.200 5 3z',R='M12 21c6-4.500 11-8.500 11-13.800C23 3.800 20.400 1 17 1c-2.200 0-4 1.200-5 3z';
+const h=(x,y,s=1)=>`<path transform="translate(${x} ${y}) scale(${s})" d="${L}${R}" stroke="var(--call)"/>`;
+const p=d=>`<path d="${d}"/>`;
+const ART=[
+p('M150 10l30 30-30 36-30-36zM150 10v66M120 40h60M150 76q-20 16 8 20')+h(210,20),
+p('M95 45h45v20q-22 24-45 0zM180 45h45v20q-22 24-45 0zM85 90h150')+h(145,12,1.3),
+p('M160 90V45M160 62q-35 2-35-28q35 0 35 28M160 52q35 2 35-28q-35 0-35 28M110 90h100')+h(148,6),
+p('M60 75q50-70 110-30t90-20M250 15l25 5-18 20z')+h(75,20),
+`<circle cx="160" cy="50" r="24"/>`+p('M160 8v10M160 82v10M118 50h10M192 50h10M130 20l7 7M183 73l7 7M190 20l-7 7M137 73l-7 7')+h(148,39),
+p('M110 55q-22 0-20-18q4-16 24-12q10-22 38-14q18 6 18 18q26-6 30 12q0 14-20 14zM115 68l-6 16M145 68l-6 16M175 68l-6 16')+h(215,62),
+p('M100 52q60-70 120 0q-15-12-30 0q-15-12-30 0q-15-12-30 0q-15-12-30 0M160 52v32q0 10-12 6')+h(215,58),
+p('M100 62h120l-25 24h-70zM125 62l35-45 35 45M160 17v45M60 94q25-10 50 0t50 0t50 0t50 0')+h(235,22),
+p('M175 15a35 35 0 1 0 25 55a30 30 0 0 1-25-55M90 30h1M110 70h1M230 25h1M250 60h1')+h(205,38),
+p('M115 60q45 45 90 0zM135 86h50M160 56q-18-18 0-40q18 22 0 40')+h(220,35),
+p('M110 80q-5-65 90-65q5 75-90 65zM100 92q35-30 75-55')+h(220,55),
+p('M40 20q120 50 240 0M80 33v12M130 43v12M190 43v12M240 33v12M135 95V72l25-18 25 18v23zM110 95h100')+h(68,44)+h(228,44)+h(148,73)];
+let y=now.getFullYear(),m=now.getMonth(),days={},ready=false,col=null,sel,c,pt;
+const key=d=>y+'-'+pad(m+1)+'-'+pad(d);
+const start=()=>Object.keys(days).concat(today).sort()[0];
+function heart(e){const f=(v,col)=>v===1?col:'none';return `<svg viewBox="0 0 24 22" stroke-width="1.3"><path d="${L}" fill="${f(e.c,'var(--call)')}" stroke="var(--call)"/><path d="${R}" fill="${f(e.p,'var(--pat)')}" stroke="var(--pat)"/></svg>`}
+function draw(){
+const name=new Date(y,m).toLocaleString('en',{month:'long'});
+$('mname').textContent=name+' '+y;$('art').innerHTML=ART[m];$('art').setAttribute('aria-label','Line drawing for '+name);
+let out=['M','T','W','T','F','S','S'].map(d=>`<span class="m">${d}</span>`).join('')+'<span></span>'.repeat((new Date(y,m,1).getDay()+6)%7);
+for(let d=1;d<=new Date(y,m+1,0).getDate();d++){
+const k=key(d),e=days[k]||{},past=ready&&k<today&&k>=start(),mc=e.c===0||(past&&e.c!==1),mp=e.p===0||(past&&e.p!==1);
+const mark=(e.c===1?'<span class="c">☎︎</span>':mc?'<span class="c">✕</span>':'')+(e.p===1?' <span class="p">⧗</span>':mp?' <span class="p">✕</span>':'');
+out+=`<button class="day${mc||mp?' miss':''}${k===today?' today':''}" data-k="${k}" ${k>today?'disabled':''} aria-label="${d} ${name}, call ${e.c===1?'done':mc?'missed':'not logged'}, patience ${e.p===1?'done':mp?'missed':'not logged'}"><b>${d}</b>${heart(e)}<small>${mark}</small></button>`}
+$('grid').innerHTML=out;
+const all=Object.entries(days).filter(([k])=>k.startsWith(y+'-')).map(a=>a[1]),total=(y%4?365:366);
+const cn=all.filter(e=>e.c===1).length,pn=all.filter(e=>e.p===1).length,sum=f=>all.reduce((a,e)=>a+(+e[f]||0),0),mins=sum('min');
+const half=(d,id,v,col)=>`<clipPath id="${id}"><rect x="0" width="24" y="${21-20*v}" height="22"/></clipPath><path d="${d}" fill="var(--${col})" clip-path="url(#${id})"/><path d="${d}" fill="none" stroke="var(--${col})" stroke-width=".5"/>`;
+$('big').innerHTML=`<svg viewBox="0 0 24 22" role="img" aria-label="Year heart">${half(L,'hl',cn/total,'call')}${half(R,'hr',pn/total,'pat')}</svg>`;
+$('stats').innerHTML=`<p class="c">☎︎ ${cn} of ${total} days</p><p class="p">⧗ ${pn} of ${total} days</p><p class="m">${sum('n')} calls, ${Math.floor(mins/60)} h ${mins%60} min in ${y}</p>`}
+const seg=()=>{for(const [id,v] of [['sc',c],['sp',pt]])for(const b of $(id).children)b.setAttribute('aria-pressed',+b.dataset.v===v)};
+$('grid').onclick=ev=>{const b=ev.target.closest('.day');if(!b)return;sel=b.dataset.k;const e=days[sel]||{};c=e.c;pt=e.p;
+$('dtitle').textContent=new Date(sel+'T12:00').toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+for(const f of ['n','min','talk','did'])$(f).value=e[f]??'';$('err').textContent=ready?'':'Still loading. Close and try again in a moment.';$('save').disabled=!ready;seg();$('dlg').showModal()};
+$('sc').onclick=e=>{if(e.target.dataset.v){c=+e.target.dataset.v;if(!c){$('n').value=0;$('min').value=0}seg()}};
+$('sp').onclick=e=>{if(e.target.dataset.v){pt=+e.target.dataset.v;seg()}};
+$('n').oninput=()=>{if(+$('n').value>0){c=1;seg()}};
+$('close').onclick=()=>$('dlg').close();
+$('prev').onclick=()=>{if(--m<0){m=11;y--}draw()};$('next').onclick=()=>{if(++m>11){m=0;y++}draw()};
+$('save').onclick=async()=>{const e={c:c??null,p:pt??null,n:Math.max(0,+$('n').value||0),min:Math.max(0,+$('min').value||0),talk:$('talk').value,did:$('did').value},mo=sel.slice(0,7);
+$('save').disabled=true;
+try{if(col){const ref=col.doc(mo),s=await ref.get();await ref.set({days:{...(s.exists?s.data().days:{}),[sel]:e}})}
+else localStorage.setItem('amrita-log',JSON.stringify({...days,[sel]:e}));
+days[sel]=e;draw();$('dlg').close()}catch(x){$('err').textContent='Not saved. Check your connection and tap Save day again.'}
+$('save').disabled=false};
+draw();
+try{days=JSON.parse(localStorage.getItem('amrita-log')||'{}');ready=true;$('status').textContent='Saved on this phone only. Back up now and then.';draw()}
+catch(x){$('status').textContent='Couldn’t load your log. Turn off Private Browsing and reopen.'}
+$('backup').onclick=async()=>{const f=new File([JSON.stringify(days)],'amrita-backup-'+today+'.json',{type:'application/json'});
+if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]})}catch(x){}}
+else{const l=document.createElement('a');l.href=URL.createObjectURL(f);l.download=f.name;l.click()}};
+$('file').onchange=async ev=>{try{const d=JSON.parse(await ev.target.files[0].text());
+if(!Object.keys(d).every(k=>/^\d{4}-\d\d-\d\d$/.test(k)))throw 0;
+const all={...days,...d};localStorage.setItem('amrita-log',JSON.stringify(all));days=all;draw();$('status').textContent='Backup restored.'}
+catch(x){$('status').textContent='That file is not a backup from this app.'}ev.target.value=''};
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+</script></body></html>
